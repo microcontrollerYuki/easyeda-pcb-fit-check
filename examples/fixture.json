@@ -1,0 +1,14 @@
+{
+  "datum_mm": [0, 0],
+  "holes": [
+    {"id": "H1", "center_mm": [5, 20], "diameter_mm": 3.2, "center_tolerance_mm": 0.2},
+    {"id": "H2", "center_mm": [35, 20], "diameter_mm": 3.2, "center_tolerance_mm": 0.2}
+  ],
+  "connector": {
+    "designator": "J1",
+    "anchor_mm": [20, 3.81],
+    "rotation_deg": 0,
+    "edge": "y_min",
+    "opening_x_mm": [15, 25]
+  }
+}
