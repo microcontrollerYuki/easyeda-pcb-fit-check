@@ -1,4 +1,4 @@
-"""Read a single EasyEDA PCB and check its round mounting-hole locations."""
+"""Check round mounting holes and the edge connector on one EasyEDA PCB."""
 
 import argparse
 import json
@@ -8,6 +8,8 @@ from pathlib import Path
 
 MM_PER_MIL = 0.0254
 ROUNDING_MM = 0.00001
+ANGLE_TOLERANCE_DEG = 0.0001
+CONNECTOR_PART = ("TYPE-C-31-M-12", "C165948")
 
 
 def read_project(project):
@@ -27,6 +29,7 @@ def read_project(project):
 def pcb_records(path, pcb_id):
     records = []
     active = False
+    device_id = None
     matches = 0
     with path.open(encoding="utf-8-sig") as stream:
         for line in stream:
@@ -40,7 +43,10 @@ def pcb_records(path, pcb_id):
             if kind == "DOCHEAD":
                 doc = json.loads(raw.removesuffix("|"))
                 active = doc.get("docType") == "PCB" and doc.get("uuid") == pcb_id
+                device_id = doc["uuid"] if doc.get("docType") == "DEVICE" else None
                 matches += int(active)
+            elif device_id and kind == "META":
+                records.append(("DEVICE", device_id, json.loads(raw.removesuffix("|"))))
             elif active and kind in {"ATTR", "COMPONENT", "PAD"}:
                 records.append((kind, head["id"], json.loads(raw.removesuffix("|"))))
     if matches != 1:
@@ -93,17 +99,80 @@ def associate_holes(records, targets, datum):
     return actual
 
 
-def connector_position(records, name, datum):
+def connector_position(records, name, datum, part):
     ids = {body["parentId"] for kind, _, body in records
            if kind == "ATTR" and body.get("key") == "Designator" and body.get("value") == name}
     matches = [body for kind, key, body in records if kind == "COMPONENT" and key in ids]
     if len(ids) != 1 or len(matches) != 1:
         raise ValueError(f"无法唯一定位接口器件 · {name}")
     component = matches[0]
+    if component.get("layerId") != 1:
+        raise ValueError(f"只支持顶层接口器件 · {name}")
+
+    attributes = [body for kind, _, body in records if kind == "ATTR" and body.get("parentId") in ids]
+    devices = [body["value"] for body in attributes if body.get("key") == "Device"]
+    footprints = [body["value"] for body in attributes if body.get("key") == "Footprint"]
+    metadata = [body["attributes"] for kind, key, body in records if kind == "DEVICE" and key in devices]
+    if len(devices) != 1 or len(metadata) != 1:
+        raise ValueError(f"无法从 PCB 核对接口的制造商型号和立创编号 · {name}")
+    properties = metadata[0]
+    actual_part = (properties.get("Manufacturer Part"), properties.get("Supplier Part"))
+    if actual_part != part:
+        raise ValueError(f"接口器件与尺寸表型号不匹配 · {name}")
+    if len(footprints) != 1 or not footprints[0] or footprints[0] != properties.get("Footprint"):
+        raise ValueError(f"接口器件的封装与器件库不一致 · {name}")
+    return project_xy(component["x"], component["y"], datum), number(component["angle"], "接口方向")
+
+
+def check_connector(records, fixture, datum):
+    name = text(fixture["designator"], "接口位号")
+    part = (text(fixture["manufacturer_part"], "制造商型号"), text(fixture["supplier_part"], "立创编号"))
+    expected_rotation = number(fixture["rotation_deg"], "标称接口方向")
+    if (part != CONNECTOR_PART or fixture.get("edge") != "y_min"
+            or abs(math.remainder(expected_rotation, 360)) > ANGLE_TOLERANCE_DEG):
+        raise ValueError("首版只支持 TYPE-C-31-M-12（C165948）朝向板的 Y 最小边")
+
+    anchor = pair(fixture["anchor_mm"], "标称接口锚点")
+    opening_left, opening_right = pair(fixture["opening_x_mm"], "开口 X 范围")
+    width = number(fixture["body_width_mm"], "接口外壳宽度")
+    tolerance = number(fixture["normal_tolerance_mm"], "接口法向公差")
+    if opening_left >= opening_right or width <= 0 or tolerance < 0:
+        raise ValueError("接口开口范围、外壳宽度或法向公差无效")
+
+    (x, y), angle = connector_position(records, name, datum, part)
+    angle_error = abs(math.remainder(math.remainder(angle, 360) - math.remainder(expected_rotation, 360), 360))
+    facing = angle_error <= ANGLE_TOLERANCE_DEG
+    normal_offset = number(abs(y - anchor[1]), "接口法向偏差")
+    violations = []
+    if not facing:
+        violations.append("wrong_orientation")
+    if normal_offset > tolerance + ROUNDING_MM:
+        violations.append("normal_offset")
+
+    projection = None
+    overhang = None
+    if facing:
+        left = number(x - width / 2, "接口左边界")
+        right = number(x + width / 2, "接口右边界")
+        left_overhang = number(max(0, opening_left - left), "接口左侧越界")
+        right_overhang = number(max(0, right - opening_right), "接口右侧越界")
+        if left_overhang > ROUNDING_MM:
+            violations.append("left_overhang")
+        if right_overhang > ROUNDING_MM:
+            violations.append("right_overhang")
+        projection = [round(left, 6), round(right, 6)]
+        overhang = {"left": round(left_overhang, 6), "right": round(right_overhang, 6)}
     return {
+        "status": "fail" if violations else "pass",
         "designator": name,
-        "anchor_mm": [round(v, 6) for v in project_xy(component["x"], component["y"], datum)],
-        "rotation_deg": number(component["angle"], "接口方向"),
+        "anchor_mm": [round(x, 6), round(y, 6)],
+        "rotation_deg": angle,
+        "projection_x_mm": projection,
+        "opening_x_mm": [opening_left, opening_right],
+        "overhang_mm": overhang,
+        "normal_offset_mm": round(normal_offset, 6),
+        "normal_tolerance_mm": tolerance,
+        "violations": violations,
     }
 
 
@@ -139,8 +208,8 @@ def check(project, fixture):
             "center_offset_mm": round(offset, 6),
             "center_tolerance_mm": tolerance,
         })
-    connector = connector_position(records, text(fixture["connector"]["designator"], "接口位号"), datum)
-    passed = all(hole["status"] == "pass" for hole in result)
+    connector = check_connector(records, fixture["connector"], datum)
+    passed = all(hole["status"] == "pass" for hole in result) and connector["status"] == "pass"
     return {
         "status": "pass" if passed else "fail",
         "pcb": title,
@@ -151,7 +220,7 @@ def check(project, fixture):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="检查嘉立创 EDA 工程中的安装孔中心位置")
+    parser = argparse.ArgumentParser(description="检查嘉立创 EDA 工程中的安装孔和板边接口位置")
     parser.add_argument("project", type=Path, help=".eprj3 项目文件")
     parser.add_argument("fixture", type=Path, help="装配基准 JSON 文件")
     args = parser.parse_args()

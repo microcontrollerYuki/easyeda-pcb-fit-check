@@ -1,0 +1,96 @@
+{
+  "name": "fit-check-connector-shifted",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-10 15:32:21",
+  "updated_at": "2026-12-10 15:32:21",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "PCB fit example with J1 shifted right by 1 mm",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "49c733972f182f9f",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "e7c597fffb05562e": {
+        "uuid": "e7c597fffb05562e",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "2c55fc4d2b9c780e": {
+        "uuid": "2c55fc4d2b9c780e",
+        "name": "Schematic1",
+        "board": "e7c597fffb05562e",
+        "source": "",
+        "version": "1796887943694",
+        "updateTime": 1796887943694
+      }
+    },
+    "sheets": {
+      "e95c75a8183cdaa3": {
+        "uuid": "e95c75a8183cdaa3",
+        "title": "P1",
+        "schematic_uuid": "2c55fc4d2b9c780e",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796887943694",
+        "updateTime": 1796887943694
+      }
+    },
+    "pcbs": {
+      "07bc13ce6eb43e85": {
+        "uuid": "07bc13ce6eb43e85",
+        "title": "PCB1",
+        "board": "e7c597fffb05562e",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796887973291",
+        "updateTime": 1796887973291
+      }
+    },
+    "panels": {
+      "29afdd67c42f1fbd": {
+        "uuid": "29afdd67c42f1fbd",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "49c733972f182f9f",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

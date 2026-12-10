@@ -6,9 +6,13 @@
   ],
   "connector": {
     "designator": "J1",
+    "manufacturer_part": "TYPE-C-31-M-12",
+    "supplier_part": "C165948",
     "anchor_mm": [20, 3.81],
     "rotation_deg": 0,
     "edge": "y_min",
-    "opening_x_mm": [15, 25]
+    "opening_x_mm": [15, 25],
+    "body_width_mm": 8.94,
+    "normal_tolerance_mm": 0.2
   }
 }
